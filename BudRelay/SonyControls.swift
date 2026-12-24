@@ -44,7 +44,7 @@ final class SonyControls: ObservableObject {
     private var checkingSwitch = false
     private(set) var switchContextReady = false
     @Published private(set) var bothRemoved: Bool?
-    var onBudReading: (() -> Void)?
+    var onBatteryReading: (() -> Void)?
     var onControlEvent: ((ConnectionEvent) -> Void)?
     private var reportedReady = false
     var onSourceList: ((_ previous: SonyMultipoint, _ isReply: Bool) -> Void)?
@@ -71,6 +71,9 @@ final class SonyControls: ObservableObject {
 
     private(set) var linkGeneration: UInt64 = 0
     let fastPair = FastPairSession()
+    private let headset = HeadsetMonitor()
+    @Published private(set) var signalStrength: Int?
+
     private var channel: SonyChannel?
     private var handshake = SonyHandshake()
     @Published private(set) var capabilities: SonyCapabilities?
@@ -80,6 +83,7 @@ final class SonyControls: ObservableObject {
     }
     var hasSoundControls: Bool { settings.mode != nil || (settings.preset != nil && !settings.presets.isEmpty) }
     var showsEarbuds: Bool {
+        if output?.isGenericHeadset == true || settings.headphoneBattery != nil { return false }
         if let model = capabilities?.model { return !model.headphones }
         return !settings.batteryReports.isEmpty
     }
@@ -123,6 +127,10 @@ final class SonyControls: ObservableObject {
         }
         viewers.insert(surface)
         if output == target {
+            if target.isGenericHeadset {
+                refreshHeadset(target)
+                return
+            }
             if surface == .menu, multipoint.available { refreshSources() }
             if surface == .menu || surface == .window { refreshPlayback() }
             if surface == .sound { refreshTuning() }
@@ -152,6 +160,10 @@ final class SonyControls: ObservableObject {
         disconnect()
         output = target
         reconnecting = retry
+        if target.isGenericHeadset {
+            refreshHeadset(target)
+            return
+        }
         timeout = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] timer in
             guard let self, self.timeout === timer, self.output == target, !self.viewers.isEmpty else { return }
             self.open(target)
@@ -209,6 +221,8 @@ final class SonyControls: ObservableObject {
     private func disconnect() {
         handshake = SonyHandshake()
         capabilities = nil
+        headset.cancel()
+        signalStrength = nil
         fastPair.stopMonitoring()
         channel?.close()
         channel = nil
@@ -414,7 +428,8 @@ final class SonyControls: ObservableObject {
                 if packet.starts(with: [0x13, 1]) { finishConnectionCheck() }
                 if [0x23, 0x25].contains(packet[0]) || left != settings.leftConnected || right != settings.rightConnected {
                     scheduleBatteryExpiry()
-                    if [1, 9].contains(packet[1]), [0x23, 0x25].contains(packet[0]) { onBudReading?() }
+                    if [0x23, 0x25].contains(packet[0]), settings.batteries.menuLevel != nil,
+                       [0, 1, 8, 9].contains(packet[1]) { onBatteryReading?() }
                 }
                 if settings.mode != nil || settings.preset != nil { linkReady() }
             }
@@ -691,6 +706,7 @@ final class SonyControls: ObservableObject {
 
     func refreshInfo() {
         guard !pending, !checkingConnection, !reconnecting else { return }
+        if let output, output.isGenericHeadset { refreshHeadset(output); return }
         refreshChargeLimit()
         checkConnection()
         if capabilities != nil { channel?.request(SonySettings.firmwareQuery) }
@@ -762,9 +778,23 @@ final class SonyControls: ObservableObject {
 
     func refreshBatteries() {
         guard !pending else { return }
+        if let target = output, target.isGenericHeadset {
+            refreshHeadset(target)
+            return
+        }
         monitorFastPair()
         if supportsConnections && !checkingConnection { channel?.request(SonySettings.connectionQuery) }
         for query in batteryQueries { channel?.request(query) }
+    }
+
+    private func refreshHeadset(_ target: BluetoothOutput) {
+        headset.refresh(target) { [weak self] reading in
+            guard let self, self.output == target else { return }
+            self.signalStrength = reading?.signal
+            self.settings.receiveHeadphones(reading?.battery)
+            self.scheduleBatteryExpiry()
+            if reading?.battery != nil { self.onBatteryReading?() }
+        }
     }
 
     private func monitorFastPair() {
@@ -773,13 +803,13 @@ final class SonyControls: ObservableObject {
             guard let self, self.output == target else { return }
             self.settings.receiveFastPair(batteries)
             self.scheduleBatteryExpiry()
-            if batteries.left.level != nil || batteries.right.level != nil { self.onBudReading?() }
+            if batteries.left.level != nil || batteries.right.level != nil { self.onBatteryReading?() }
         }
     }
 
     private func scheduleBatteryExpiry() {
         batteryExpiry?.invalidate()
-        guard let oldest = (settings.batteryReports.values.map(\.date) + [settings.headphoneBattery?.date].compactMap { $0 }).min() else { return }
+        guard let oldest = settings.batteryReports.values.map(\.date).min() else { return }
         batteryExpiry = Timer.scheduledTimer(withTimeInterval: max(0.1, oldest.timeIntervalSinceNow + 300),
                                              repeats: false) { [weak self] timer in
             guard let self, self.batteryExpiry === timer else { return }

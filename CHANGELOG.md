@@ -4,6 +4,7 @@
 
 ### Added
 
+- Standard Bluetooth headphones can reconnect and show signal strength and one macOS battery reading. The menu, low battery alerts, widget and 24-hour chart support a single battery.
 - BudRelay identifies the selected device by its Bluetooth services and checks Sony MDR features before showing controls.
 - Experimental profiles cover the WF-1000XM5, WH-1000XM5, WH-1000XM6 and selected LinkBuds. Compatible over-ear headphones show a single battery level.
 - Fast Pair earbuds can report left, right and case battery levels independently of Sony controls.

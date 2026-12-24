@@ -3,13 +3,15 @@ import Combine
 import CryptoKit
 
 enum BatteryPart: String, CaseIterable, Codable {
-    case left = "Left", right = "Right", chargingCase = "Case"
+    case left = "Left", right = "Right", chargingCase = "Case", headphones = "Headphones"
+    static let earbuds: [Self] = [.left, .right, .chargingCase]
 
     func reading(in batteries: Batteries) -> Battery {
         switch self {
         case .left: batteries.left
         case .right: batteries.right
         case .chargingCase: batteries.chargingCase
+        case .headphones: batteries.headphones ?? Battery()
         }
     }
 }
@@ -84,12 +86,19 @@ struct EarbudProfile: Codable {
     var connectedAt: Date?
     var model: String?
     var firmware: String?
+    var genericHeadset: Bool?
+
     var samples: [BatterySample] = []
     // Playback samples can repeat a previous battery value. Only actual
     // battery messages can advance each part's "last reported" time.
     var lastReports: BatteryReports?
     var charging: ChargingLog?
     var drainTrend: DrainTrend?
+
+    var singleBattery: Bool {
+        genericHeadset == true || model.flatMap(SonyAdapter.Model.init(reported:))?.headphones == true ||
+            lastReports?[.headphones] != nil
+    }
 
     var hasReadings: Bool {
         !samples.isEmpty || lastReports?.isEmpty == false || charging?.sessions.isEmpty == false ||
@@ -122,6 +131,8 @@ struct EarbudProfile: Codable {
             if sample.date == last.date || (sample.listening == last.listening &&
                 (sample.values.left.level == nil) == (last.values.left.level == nil) &&
                 (sample.values.right.level == nil) == (last.values.right.level == nil) &&
+                (sample.values.headphones == nil) == (last.values.headphones == nil) &&
+                sample.values.headphones?.charging == last.values.headphones?.charging &&
                 sample.values.left.charging == last.values.left.charging &&
                 sample.values.right.charging == last.values.right.charging &&
                 sample.values.chargingCase.charging == last.values.chargingCase.charging) {
@@ -204,6 +215,7 @@ final class DeviceHistory: ObservableObject {
         profile.trim(at: now)
         missing = Set(BatteryPart.allCases)
         for part in BatteryPart.allCases { profile.charging?.finish(part) }
+        profile.genericHeadset = output.isGenericHeadset
         profile.connectedAt = now
         save()
     }
@@ -252,12 +264,17 @@ final class DeviceHistory: ObservableObject {
         // A case-only update also contains the unchanged left and right
         // readings. Don't restore those after the user cleared history.
         var updated = profile.lastReports ?? [:]
+        // A more specific service may replace a provisional single reading.
+        // Keep historical samples, but never mix the two live layouts.
+        if !reports.isEmpty, (reports[.headphones] != nil) != (updated[.headphones] != nil) {
+            updated.removeAll()
+        }
         var log = next.charging ?? ChargingLog()
         for (part, report) in reports where report.date > (clearedAt ?? .distantPast) {
             let prior = updated[part]
             guard report.date > (prior?.date ?? .distantPast) else { continue }
             let gap = missing.remove(part) != nil
-            log.record(report, part: part, beforeGap: gap ? prior : nil)
+            if !output.isGenericHeadset { log.record(report, part: part, beforeGap: gap ? prior : nil) }
             updated[part] = report
             if report.battery.level == nil { updated[part]?.previousLevel = prior?.knownLevel }
         }

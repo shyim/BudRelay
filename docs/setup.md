@@ -4,6 +4,8 @@
 
 ## Discover and pair
 
+Ordinary Bluetooth headphones may never appear in the Fast Pair scan. Pair them directly in **System Settings → Bluetooth** and choose them under **Sound → Output**. For supported A2DP headphones, BudRelay can [show the battery and signal strength](batteries.md#bluetooth-headphones).
+
 1. Grant Bluetooth access. To get discovery notifications, turn them on in **BudRelay → Settings**.
 2. Put your headphones in pairing mode. BudRelay scans for 30 seconds on launch. Choose **Scan** in the device list to scan again.
 3. Choose **Pair in Settings**, then connect the headphones in macOS Bluetooth settings.
@@ -17,7 +19,9 @@ Open **Device Info → Overview** to see the model reported by a connected Sony 
 
 After using compatible headphones for Mac audio, click the BudRelay menu bar icon or open **Audio Devices** (⌘2). **Use This Mac** connects the saved pair and selects it as Mac audio. On the WF-1000XM6 it also checks the Sony playback source. With two devices connected, it can move playback away from your phone. It never presses Play. The Device menu has the same command (⇧⌥⌘M). When the phone has playback, you can also choose **Use This Mac** directly under Connected Devices.
 
-To restore the Mac audio output without requesting a playback switch, open the arrow next to **Use This Mac** and select **Reconnect** or **Use for Audio**. **Cancel** stops a pending attempt. If the earbuds are already the output, **More → Refresh Device Connection** reopens the control channel without moving audio.
+For a standard Bluetooth headset, choose **Reconnect** or **Use for Audio** directly. BudRelay selects the Mac output and leaves playback alone. Wake recovery works without a case signal.
+
+On models with playback switching, the arrow next to **Use This Mac** offers **Reconnect** or **Use for Audio** to restore Mac audio without switching sources. **Cancel** stops a pending attempt. If the earbuds are already the output, **More → Refresh Device Connection** reopens the control channel without moving audio.
 
 **Settings → Switching → Reconnect after wake or case opening** is on by default. Once the earbuds have been the output during this run, BudRelay watches for a Mac wake or a matching case advertisement. If the earbuds went offline and macOS fell back to its speakers, BudRelay makes a bounded attempt to restore the same paired device. A name match can trigger a check. BudRelay verifies the saved device identity before connecting. Choosing a different output stops recovery. This setting is independent of multipoint switching and battery cards. Case detection depends on a named Fast Pair display request. BudRelay also checks for the original output reappearing or Bluetooth becoming available after the Mac fell back to its speakers.
 

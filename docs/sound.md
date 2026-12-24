@@ -4,6 +4,7 @@
 
 ## Controls
 
+- **Standard Bluetooth headphones** use Mac audio controls. Mute is available when macOS provides a writable microphone control for the same headset. Noise control, EQ and device playback buttons require a compatible control service.
 - **Volume** adjusts the active Bluetooth output when macOS exposes a writable volume control. The slider follows changes made with the keyboard or Control Center.
 - **Other Sony headphones** may offer listening modes and preset selection when BudRelay recognizes the device and its command formats. See [compatibility](../README.md#compatibility).
 - **Sony WF-1000XM6** earbuds also support Noise Cancellation, Transparency, Off, device-reported EQ presets and left/right battery readings. Select a saved EQ preset to switch to it without modifying its curve.

@@ -112,17 +112,17 @@ private struct MenuIcon: View {
 
     var body: some View {
         if audio.output?.canMonitor == true, !audio.ldacActive, let level = batteries.menuLevel {
-            Image(nsImage: Self.statusImage(level, charging: batteries.isCharging))
+            Image(nsImage: Self.statusImage(level, charging: batteries.isCharging, single: batteries.headphones != nil))
                 .accessibilityLabel("BudRelay, \(batteries.description)")
                 .help(batteries.description)
         } else {
-            Label("BudRelay", systemImage: batteries != Batteries() || audio.ldacActive ? "earbuds" : "headphones")
+            Label("BudRelay", systemImage: (batteries != Batteries() && batteries.headphones == nil) || audio.ldacActive ? "earbuds" : "headphones")
         }
     }
 
     // MenuBarExtra can drop a separate Text beside an image. Make one
     // template so macOS applies the right color on any menu bar background.
-    static func statusImage(_ level: Int, charging: Bool) -> NSImage {
+    static func statusImage(_ level: Int, charging: Bool, single: Bool) -> NSImage {
         let label = NSAttributedString(string: "\(level)%", attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
             .foregroundColor: NSColor.black
@@ -136,7 +136,7 @@ private struct MenuIcon: View {
                     .draw(at: NSPoint(x: x, y: floor((rect.height - size) / 2)), from: .zero,
                           operation: .sourceOver, fraction: 1)
             }
-            symbol("earbuds", x: 0, size: 15)
+            symbol(single ? "headphones" : "earbuds", x: 0, size: 15)
             label.draw(at: NSPoint(x: 22, y: floor((rect.height - size.height) / 2)))
             if charging { symbol("bolt.fill", x: rect.width - 12, size: 11) }
             return true
@@ -287,7 +287,7 @@ struct DeviceBrowser: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let output = audio.output {
                     HStack(spacing: 14) {
-                        if !history.reports(for: output).isEmpty || output.isLDAC {
+                        if output.isLDAC || (!history.reports(for: output).isEmpty && !history.profile.singleBattery) {
                             EarbudPair(size: 29)
                         } else {
                             Image(systemName: "headphones").font(.largeTitle)

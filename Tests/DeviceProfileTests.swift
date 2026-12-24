@@ -99,7 +99,7 @@ func testDeviceProfiles() {
     let now = Date()
     precondition(settings.update([0x23, 0, 60, 0], at: now) && settings.headphoneBattery?.battery.level == 60)
     precondition(settings.update([0x25, 8, 91, 1, 20], at: now))
-    precondition(settings.headphoneBattery?.battery == Battery(91, charging: true) && settings.batteries == Batteries())
+    precondition(settings.headphoneBattery?.battery == Battery(91, charging: true) && settings.batteries == Batteries(headphones: Battery(91, charging: true)))
     precondition(!settings.update([0x23, 8, 91, 1]) && !settings.update([0x25, 0, 80, 2]))
     settings.expireBatteries(at: now.addingTimeInterval(300))
     precondition(settings.headphoneBattery == nil)

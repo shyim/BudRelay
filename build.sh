@@ -6,7 +6,7 @@ stage=$(mktemp -d "${TMPDIR:-/tmp}/budrelay.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
 if [[ ${1:-} == test ]]; then
     sources=(
-        DeviceProfile.swift SonyCapabilities.swift Discovery.swift Batteries.swift Charging.swift BatteryWidgetMessage.swift DeviceHistory.swift
+        DeviceProfile.swift GenericBluetooth.swift SonyCapabilities.swift Discovery.swift Batteries.swift Charging.swift BatteryWidgetMessage.swift DeviceHistory.swift
         ConnectionHistory.swift ResponsivenessMonitor.swift EarbudConnection.swift Playback.swift
         AutomaticSwitching.swift AdaptiveProfiles.swift BluetoothAudio.swift SonyProtocol.swift SonyTouch.swift
         EarbudSettings.swift SoundTuning.swift LDAC.swift GlobalShortcuts.swift LoginItem.swift RFCOMMWriter.swift

@@ -42,11 +42,25 @@ struct BatteryWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Label("Batteries", systemImage: "earbuds")
+            Label(entry.reading?.levels.count == 1 ? "Headphones" : "Batteries",
+                  systemImage: entry.reading?.levels.count == 1 ? "headphones" : "earbuds")
                 .font(.headline).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             if let reading = entry.reading {
-                if family == .systemSmall {
+                if reading.levels.count == 1 {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 5) {
+                            if reading.charging[0] { Image(systemName: "bolt.fill").accessibilityLabel("Charging") }
+                            Text(reading.levels[0].map { "\($0)%" } ?? "—")
+                                .font(.largeTitle.weight(.medium)).monospacedDigit()
+                        }
+                        if let level = reading.levels[0] {
+                            ProgressView(value: Double(level), total: 100)
+                                .tint(level <= 20 ? .orange : .green)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                } else if family == .systemSmall {
                     ForEach(0..<3, id: \.self) { i in
                         HStack(spacing: 4) {
                             Text(names[i]).font(.caption)
@@ -76,7 +90,7 @@ struct BatteryWidgetView: View {
                 Text("Updated \(reading.sampled, style: .time)").font(.caption2)
                     .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             } else {
-                Text("Open BudRelay, connect your earbuds and enable the battery widget in Settings.")
+                Text("Open BudRelay, connect your headphones and enable the battery widget in Settings.")
                     .font(.caption).foregroundStyle(.secondary).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
             }
@@ -106,7 +120,7 @@ struct EarbudBatteriesWidget: Widget {
             BatteryWidgetView(entry: entry)
         }
         .configurationDisplayName("Earbud Batteries")
-        .description("See left, right and case charge levels. Enable the battery widget in BudRelay Settings.")
+        .description("See your headset or individual earbud and case levels. Enable the battery widget in BudRelay Settings.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

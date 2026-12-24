@@ -18,17 +18,24 @@ enum BluetoothAddress {
 // Cached SDP records only. An advertised BLE name or model ID is a display
 // hint, never permission to open a control channel.
 enum BluetoothService {
-    case fastPair, sonyMDR2
+    case fastPair, sonyMDR2, audioSink
 
     private var uuid: IOBluetoothSDPUUID {
         let bytes: [UInt8]
         switch self {
+        case .audioSink:
+            return IOBluetoothSDPUUID(uuid16: 0x110b)
         case .fastPair:
             bytes = [0xdf, 0x21, 0xfe, 0x2c, 0x25, 0x15, 0x4f, 0xdb, 0x88, 0x86, 0xf1, 0x2c, 0x4d, 0x67, 0x92, 0x7c]
         case .sonyMDR2:
             bytes = [0x95, 0x6c, 0x7b, 0x26, 0xd4, 0x9a, 0x4b, 0xa8, 0xb0, 0x3f, 0xb1, 0x7d, 0x39, 0x3c, 0xb6, 0xe2]
         }
         return IOBluetoothSDPUUID(data: Data(bytes))
+    }
+
+    func available(on device: IOBluetoothDevice) -> Bool {
+        if self == .audioSink { return device.isConnected() && device.getServiceRecord(for: uuid) != nil }
+        return channel(on: device) != nil
     }
 
     func channel(on device: IOBluetoothDevice) -> BluetoothRFCOMMChannelID? {
@@ -75,15 +82,22 @@ enum SonyAdapter: DeviceAdapter {
 }
 
 struct DeviceProfile: Equatable {
-    static let adapters: [any DeviceAdapter.Type] = [SonyAdapter.self]
+    static let adapters: [any DeviceAdapter.Type] = [SonyAdapter.self, GenericBluetoothAdapter.self]
     let services: Set<BluetoothService>
     var fastPair: Bool { services.contains(.fastPair) }
     var sony: Bool { services.contains(SonyAdapter.service) }
+    var genericHeadset: Bool { services.contains(.audioSink) && !sony && !fastPair }
     var canMonitor: Bool { fastPair || Self.adapters.contains { services.contains($0.service) } }
+
+    // SDP records may arrive separately while the same route settles.
+    // A late, partial response must never demote a richer profile.
+    func adding(_ discovered: Self) -> Self {
+        Self(services: services.union(discovered.services))
+    }
 
     static func detect(on device: IOBluetoothDevice) -> Self {
         let services = [.fastPair] + adapters.map { $0.service }
-        return Self(services: Set(services.filter { $0.channel(on: device) != nil }))
+        return Self(services: Set(services.filter { $0.available(on: device) }))
     }
 
     static func advertisedName(_ data: Data) -> String? {

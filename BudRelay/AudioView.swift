@@ -138,7 +138,12 @@ struct AudioView: View {
                 }
                 Button("Bluetooth Settings…", action: Navigation.bluetoothSettings)
             } else if !output.hasSonyService {
-                Button("Sound Settings…", action: Navigation.soundSettings)
+                HStack {
+                    if output.isGenericHeadset {
+                        Button("Device Info…") { openWindow(id: "info") }
+                    }
+                    Button("Sound Settings…", action: Navigation.soundSettings)
+                }
             } else if sony.output == output || sony.error != nil {
                 if let mode = sony.settings.mode {
                     NoiseChooser(mode: mode, select: sony.setMode)
@@ -341,7 +346,7 @@ struct MicrophoneButton: View {
 
     var body: some View {
         if let mic = audio.microphone {
-            let label = mic.muted ? "Unmute Earbud Microphone on Mac" : "Mute Earbud Microphone on Mac"
+            let label = mic.muted ? "Unmute Headset Microphone on Mac" : "Mute Headset Microphone on Mac"
             Button(label, systemImage: mic.muted ? "mic.slash.fill" : "mic.fill") {
                 audio.toggleMute(mic)
             }

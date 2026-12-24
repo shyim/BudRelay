@@ -73,7 +73,12 @@ private struct StatusCard: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            EarbudPair(size: 32)
+            if batteries.headphones != nil {
+                Image(systemName: "headphones").font(.system(size: 36)).foregroundStyle(Color.sound)
+                    .accessibilityHidden(true)
+            } else {
+                EarbudPair(size: 32)
+            }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(name).font(.headline)

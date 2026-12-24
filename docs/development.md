@@ -32,6 +32,8 @@ In builds with a feed, choose **BudRelay → Check for Updates…** for a manual
 
 ## Protocol references
 
+For ordinary Bluetooth audio, the adapter matches the selected Core Audio output to an already paired device and checks the A2DP Audio Sink service. Battery reads use optional IOBluetooth properties on a worker queue. If a Sony or Fast Pair service appears after the initial probe, its profile takes priority.
+
 Discovery uses [Google Fast Pair service data](https://developers.google.com/nearby/fast-pair/specifications/service/provider). Sony controls use [MDR v2 over RFCOMM](https://github.com/Omega-Destroyer/PairFree/blob/main/docs/sony/PROTOCOL.md).
 The [MDR v2 peripheral protocol](https://github.com/mos9527/SonyHeadphonesClient/blob/6d6296ad48e02d58a9d1eb65a6f546a3a8069824/libmdr/include/mdr/Generated/ProtocolV2T2.hpp) describes the connected device list and source selection messages.
 

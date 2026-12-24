@@ -22,7 +22,7 @@ struct BatteryWidgetMessage: Equatable, Sendable {
     static func decode(_ object: Any?, token: UUID, now: Date = Date()) -> Self? {
         guard let text = object as? String, text.utf8.count <= 72 else { return nil }
         let parts = text.split(separator: "|", omittingEmptySubsequences: false)
-        guard parts.count == 5, parts[0] == token.uuidString, let timestamp = Int(parts[1]) else { return nil }
+        guard parts.count == 3 || parts.count == 5, parts[0] == token.uuidString, let timestamp = Int(parts[1]) else { return nil }
         let date = Date(timeIntervalSince1970: Double(timestamp))
         guard (0...360).contains(now.timeIntervalSince(date)) else { return nil }
         var levels = [Int?]()

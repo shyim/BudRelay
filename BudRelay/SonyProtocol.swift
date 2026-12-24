@@ -117,11 +117,17 @@ struct SonySettings {
     private(set) var presets: [EQPreset] = []
     private(set) var preset: UInt8?
     private(set) var headphoneBattery: BatteryReport?
+
+    mutating func receiveHeadphones(_ battery: Battery?, at now: Date = Date()) {
+        headphoneBattery = battery.flatMap { BatteryReport($0, at: now) }
+    }
+
     private var levels: BatteryReports = [:]
     private var streamLevels: BatteryReports = [:]
     private var expectsConnections = false
     mutating func expectConnections(_ value: Bool) { expectsConnections = value }
     var batteryReports: BatteryReports {
+        if let headphoneBattery { return [.headphones: headphoneBattery] }
         var snapshot = levels.merging(streamLevels) { _, incoming in incoming }
         if expectsConnections && leftConnected == nil { snapshot[.left] = nil }
         if expectsConnections && rightConnected == nil { snapshot[.right] = nil }
@@ -129,6 +135,7 @@ struct SonySettings {
     }
     var batteries: Batteries {
         let reports = batteryReports
+        if let single = reports[.headphones] { return Batteries(headphones: single.battery) }
         return Batteries(left: reports[.left]?.battery ?? Battery(),
                          right: reports[.right]?.battery ?? Battery(),
                          chargingCase: reports[.chargingCase]?.battery ?? Battery())
@@ -146,7 +153,7 @@ struct SonySettings {
     // A new valid report replaces the old one as a unit. A bolt with an
     // unknown percentage must not turn an old level into a current one.
     mutating func receiveFastPair(_ values: Batteries, at now: Date = Date()) {
-        for part in BatteryPart.allCases {
+        for part in BatteryPart.earbuds {
             let value = part.reading(in: values)
             let connected = part == .left ? leftConnected : part == .right ? rightConnected : true
             streamLevels[part] = nil

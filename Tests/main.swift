@@ -854,6 +854,7 @@ testBatteries()
 testLocator()
 testPlayback()
 testDeviceProfiles()
+MainActor.assumeIsolated { testGenericBluetooth() }
 testDiscovery()
 testFraming()
 testControls()

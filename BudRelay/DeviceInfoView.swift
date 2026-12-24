@@ -22,12 +22,14 @@ struct DeviceInfoView: View {
     }
 
     private var panes: [Pane] {
+        if target?.isGenericHeadset ?? (history.profile.genericHeadset == true) {
+            return [.overview, .battery, .history]
+        }
         guard let target, target == sony.output else { return Pane.allCases }
         return Pane.allCases.filter { pane in
             switch pane {
             case .usage: return sony.playback.supported
             case .devices: return sony.multipoint.available
-            case .battery: return sony.capabilities?.headphones != true
             default: return true
             }
         }
@@ -48,7 +50,7 @@ struct DeviceInfoView: View {
             }
             .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 24).padding(.top, 14)
             if history.key == nil && pane != .history {
-                ContentUnavailableView("No Earbuds Yet", systemImage: "earbuds",
+                ContentUnavailableView("No Headphones Yet", systemImage: "headphones",
                     description: Text("Select compatible headphones as your Mac’s audio output to see details."))
             } else {
                 switch pane {
@@ -62,6 +64,8 @@ struct DeviceInfoView: View {
                     let online = target != nil && target == sony.output &&
                         target.map { DeviceHistory.identifier($0.uid) } == history.key
                     BatteryHistoryView(history: history, live: online ? sony.settings.batteries : nil,
+                                       single: history.profile.singleBattery || target?.isGenericHeadset == true ||
+                                           (online && sony.capabilities?.headphones == true),
                                        chargeLimit: sony.earbuds.batteryCare == true ? Int(sony.earbuds.chargeLimit ?? 100) : 100)
                 case .usage:
                     UsageView(history: history)
@@ -102,8 +106,8 @@ struct DeviceInfoView: View {
             .help("Refresh Device Info")
         }
         .sonyControls(sony, for: .info, output: target, bluetooth: scanner.bluetoothState)
-        .task(id: pane == .overview && scenePhase == .active && target != nil) {
-            guard pane == .overview, scenePhase == .active, target != nil else { return }
+        .task(id: pane == .overview && scenePhase == .active && target?.hasSonyService == true) {
+            guard pane == .overview, scenePhase == .active, target?.hasSonyService == true else { return }
             // A bud may have rejoined without a status notification.
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(10)) } catch { return }
@@ -130,7 +134,14 @@ private struct EarbudOverview: View {
         Form {
             Section {
                 LabeledContent("Model", value: model)
-                if online, let level = sony.settings.headphoneBattery?.battery { LabeledContent("Battery", value: level.description) }
+                if online, let level = sony.settings.headphoneBattery?.battery {
+                    LabeledContent("Battery") { HeadphoneBatteryLabel(battery: level) }
+                } else if online && sony.output?.isGenericHeadset == true {
+                    LabeledContent("Battery", value: "Unavailable")
+                }
+                if online, let signal = sony.signalStrength {
+                    LabeledContent("Signal strength", value: "\(signal) dBm").monospacedDigit()
+                }
                 if online, case .mdr2(let version, _) = sony.capabilities?.version {
                     LabeledContent("Sony protocol", value: "MDR v2")
                         .help("Version bytes " + version.map { String(format: "%02X", $0) }.joined(separator: " "))
@@ -140,12 +151,14 @@ private struct EarbudOverview: View {
                         .onSubmit(save)
                     Button("Save", action: save).disabled(name == history.profile.name)
                 }
-                LabeledContent("Firmware", value: (online ? sony.settings.firmware : nil) ?? history.profile.firmware ?? "Unavailable")
+                if history.profile.genericHeadset != true {
+                    LabeledContent("Firmware", value: (online ? sony.settings.firmware : nil) ?? history.profile.firmware ?? "Unavailable")
+                }
                 if let date = history.profile.connectedAt {
                     LabeledContent("Last connected", value: date.formatted(date: .abbreviated, time: .shortened))
                 }
             } footer: {
-                Text("Your nickname stays on this Mac. Last connected shows when the Mac last selected these earbuds for audio.")
+                Text("Your nickname stays on this Mac. Last connected shows when the Mac last selected this device for audio.")
             }
             Section("Connection") {
                 connectionRow("Mac Audio", status.audio)
@@ -177,8 +190,10 @@ private struct EarbudOverview: View {
 private struct BatteryHistoryView: View {
     @ObservedObject var history: DeviceHistory
     let live: Batteries?
+    let single: Bool
     let chargeLimit: Int
-    @State private var part = BatteryPart.left
+    @State private var selectedPart = BatteryPart.left
+    private var part: BatteryPart { single ? .headphones : selectedPart }
     @State private var clear = false
 
     private struct Reading: Identifiable {
@@ -211,25 +226,32 @@ private struct BatteryHistoryView: View {
             let online = live != nil
             Form {
                 Section {
-                    if let live {
+                    if let live, !single || live.headphones != nil {
                         BatteryStrip(batteries: live, previous: history.profile.lastReports ?? [:])
                     } else if let previous = history.profile.lastReports, !previous.isEmpty {
                         BatteryDetails(status: BatteryStatus(live: Batteries(), previous: previous))
+                    } else if single {
+                        LabeledContent("Battery", value: "Unavailable")
                     }
-                    if online, let minutes = history.profile.remainingMinutes(at: now) {
-                        LabeledContent("Estimated listening time", value: duration(minutes))
-                    } else {
-                        LabeledContent("Estimated listening time", value: online ? "Learning…" : "Unavailable")
+                    if !single {
+                        let estimate = online ? history.profile.remainingMinutes(at: now) : nil
+                        LabeledContent("Estimated listening time", value: estimate.map { duration($0) } ?? (online ? "Learning…" : "Unavailable"))
                     }
                 } footer: {
-                    Text("Based on the first earbud likely to run out. Needs 10 minutes of playback and a drop of at least 2% in each earbud.")
+                    if !single {
+                        Text("Based on the first earbud likely to run out. Needs 10 minutes of playback and a drop of at least 2% in each earbud.")
+                    }
                 }
                 Section {
                     HStack {
-                        Picker("Battery", selection: $part) {
-                            ForEach(BatteryPart.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        if single {
+                            Label("Headphones", systemImage: "headphones")
+                        } else {
+                            Picker("Battery", selection: $selectedPart) {
+                                ForEach(BatteryPart.earbuds, id: \.self) { Text($0.rawValue).tag($0) }
+                            }
+                            .pickerStyle(.segmented).labelsHidden().fixedSize()
                         }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
                         Spacer()
                         if let latest = points.last {
                             Text("\(latest.id.formatted(date: .omitted, time: .shortened)) · \(latest.level)%")
@@ -275,10 +297,12 @@ private struct BatteryHistoryView: View {
                 } header: {
                     Text("Battery History")
                 }
-                ChargingHistorySection(log: history.profile.charging ?? ChargingLog(), part: part,
-                                       live: live.map { part.reading(in: $0) },
-                                       target: part == .chargingCase ? 100 : chargeLimit, now: now)
-                    .id(part)
+                if history.profile.genericHeadset != true {
+                    ChargingHistorySection(log: history.profile.charging ?? ChargingLog(), part: part,
+                                           live: live.map { part.reading(in: $0) },
+                                           target: part == .chargingCase ? 100 : chargeLimit, now: now)
+                        .id(part)
+                }
                 Section {
                     HStack(spacing: 14) {
                         Toggle("Save 24 hours on this Mac", isOn: Binding(
@@ -288,15 +312,17 @@ private struct BatteryHistoryView: View {
                             .disabled(!history.profile.hasReadings)
                     }
                 } footer: {
-                    Text("Turning this off removes saved 24-hour readings for all earbuds. Daily totals have a separate setting under Usage.")
+                    Text(single ? "Turning this off removes saved 24-hour readings for all headphones." :
+                        "Turning this off removes saved 24-hour readings for all headphones. Daily totals have a separate setting under Usage.")
                 }
             }
         }
-        .alert("Clear battery history for these earbuds?", isPresented: $clear) {
+        .alert("Clear battery history for this device?", isPresented: $clear) {
             Button("Clear History", role: .destructive) { history.clearSamples() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes saved readings, charging sessions and daily drain totals for this pair.")
+            Text(history.profile.genericHeadset == true ? "This removes saved readings for these headphones." :
+                "This removes saved readings, charging sessions and daily drain totals for this device.")
         }
     }
 

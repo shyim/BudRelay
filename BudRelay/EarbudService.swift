@@ -29,7 +29,7 @@ final class EarbudService: ObservableObject {
     private var batteryPreferences = BatteryPreferences()
     @Published private(set) var menuBattery = Batteries()
     private var menuExpiry: Task<Void, Never>?
-    private var lastBudReading = Date.distantPast
+    private var lastBatteryReading = Date.distantPast
     private var drain = UnevenDrain()
     private var keepHistory = false
     private var autoSwitch = false
@@ -74,9 +74,9 @@ final class EarbudService: ObservableObject {
             .sink { [weak self] _ in self?.automation.interruptSample() }.store(in: &observers)
         sony.$playback.map(\.inCall).removeDuplicates().filter { $0 }
             .sink { [weak self] _ in self?.cancelAutomation() }.store(in: &observers)
-        sony.onBudReading = { [weak self] in
+        sony.onBatteryReading = { [weak self] in
             guard let self, let target = self.output, self.sony.output == target, self.audio.output == target else { return }
-            self.lastBudReading = Date()
+            self.lastBatteryReading = Date()
             self.updateMenu(self.sony.settings.batteries)
         }
         readPreferences()
@@ -201,7 +201,7 @@ final class EarbudService: ObservableObject {
         presentingConnection = false
         guard let target else { sony.observe(nil, from: .background); return }
         if initial { history.connected(target) }
-        if autoSwitch {
+        if autoSwitch && target.hasSonyService {
             sony.observe(target, from: .background)
             playbackTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.checkPlayback() }
@@ -236,8 +236,8 @@ final class EarbudService: ObservableObject {
         snapshot?.cancel()
         presentingConnection = show
         sony.observe(output, from: .background)
-        sony.refreshBatteries()
-        if !autoSwitch { sony.checkMultipoint() }
+        if !output.isGenericHeadset { sony.refreshBatteries() }
+        if output.hasSonyService && !autoSwitch { sony.checkMultipoint() }
         snapshot = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }
@@ -245,7 +245,7 @@ final class EarbudService: ObservableObject {
             try? await Task.sleep(for: .seconds(7))
             guard !Task.isCancelled, let self else { return }
             self.presentingConnection = false
-            if !self.autoSwitch { self.sony.observe(nil, from: .background) }
+            if !self.autoSwitch || !output.hasSonyService { self.sony.observe(nil, from: .background) }
         }
     }
 
@@ -260,13 +260,13 @@ final class EarbudService: ObservableObject {
 
     private func clearMenu() {
         menuExpiry?.cancel()
-        lastBudReading = .distantPast
+        lastBatteryReading = .distantPast
         if menuBattery != Batteries() { menuBattery = Batteries() }
     }
 
     private func updateMenu(_ values: Batteries) {
         guard batteryPreferences.showMenu else { return }
-        let age = Date().timeIntervalSince(lastBudReading)
+        let age = Date().timeIntervalSince(lastBatteryReading)
         guard (0..<300).contains(age) else { clearMenu(); return }
         menuExpiry?.cancel()
         if menuBattery != values { menuBattery = values }
@@ -284,16 +284,16 @@ final class EarbudService: ObservableObject {
 
     private func updateBatteries(_ values: Batteries) {
         guard let output, output == sony.output, output == audio.output, values == sony.settings.batteries else { return }
-        guard sony.capabilities?.headphones != true else { return }
         let listening = sony.playback.state == .playing && !sony.playback.inCall && !sony.macAudioIdle
         history.record(values, listening: listening)
         updateMenu(values)
         if showWidget {
-            let parts = [values.left, values.right, values.chargingCase]
+            let parts = values.headphones.map { [$0] } ?? [values.left, values.right, values.chargingCase]
             let old = widget.reading
-            let next = BatteryWidgetMessage(sampled: Date(), levels: parts.map(\.level), charging: parts.map(\.charging))
+            let next = values == Batteries() ? nil :
+                BatteryWidgetMessage(sampled: Date(), levels: parts.map(\.level), charging: parts.map(\.charging))
             widget.reading = next
-            if old?.levels != next.levels || old?.charging != next.charging {
+            if old?.levels != next?.levels || old?.charging != next?.charging {
                 WidgetCenter.shared.reloadTimelines(ofKind: BatteryWidgetMessage.kind)
             }
         }
@@ -311,7 +311,7 @@ final class EarbudService: ObservableObject {
             panel.show(.charged(prefs.chargeTarget), for: history.title(for: output), batteries: values)
             return
         }
-        if Date().timeIntervalSince(lastBudReading) < 30, let warning = drainWarning(values, listening: listening) {
+        if Date().timeIntervalSince(lastBatteryReading) < 30, let warning = drainWarning(values, listening: listening) {
             presentingConnection = false
             panel.show(.uneven(warning), for: history.title(for: output), batteries: values)
             return

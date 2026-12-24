@@ -109,10 +109,17 @@ final class EarbudConnection: ObservableObject {
         updateCaseWatch()
     }
 
+    var genericDestination: Bool {
+        guard let target = destination?.target else { return false }
+        if target.canMonitor { return target.isGenericHeadset }
+        return history.key == DeviceHistory.identifier(target.uid) && history.profile.genericHeadset == true
+    }
+
     private func updateCaseWatch() {
         let cards = UserDefaults.standard.object(forKey: "showConnectionPanel") as? Bool ?? true
         let watch = !sleeping && !audio.ldacActive && scanner.bluetoothState == .poweredOn &&
-            ((cards && audio.output?.canMonitor == true) || (automatic && policy.armed))
+            ((cards && audio.output?.profile.fastPair == true) ||
+             (automatic && policy.armed && !genericDestination))
         let name = audio.output?.canMonitor == true ? audio.output?.name : destination?.target.name
         scanner.watchCaseFor = watch ? name : nil
     }
@@ -151,6 +158,7 @@ final class EarbudConnection: ObservableObject {
             if preferred.suspended && preferred.matches(output.uid) { preferred.pause(false) }
             settleTask?.cancel()
             settleTask = nil
+            if destination?.target.uid == output.uid && destination?.target != output { destination = pair }
             if policy.state != .selected || destination?.target.uid != output.uid {
                 if destination?.target.uid != output.uid { releaseControls() }
                 failure = nil
@@ -519,10 +527,9 @@ final class EarbudConnection: ObservableObject {
         controlLease?.cancel()
         let alreadyOpen = sony.output == output
         sony.observe(output, from: .recovery)
-        if alreadyOpen && force {
-            sony.connect(to: output)
-        } else if alreadyOpen && !sony.reconnecting {
-            sony.refreshLink()
+        if alreadyOpen && !output.isGenericHeadset {
+            if force { sony.connect(to: output) }
+            else if !sony.reconnecting { sony.refreshLink() }
         }
         controlLease = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(12)) } catch { return }

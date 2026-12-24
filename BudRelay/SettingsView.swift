@@ -126,12 +126,12 @@ private struct BatterySettings: View {
                 Toggle("Show batteries on connection", isOn: $connections)
                 Toggle("Show percentage in menu bar", isOn: $percentage).disabled(!menu)
             } footer: {
-                Text(menu ? "Shows the lower earbud level. A bolt means an earbud or the case is charging." :
+                Text(menu ? "Shows the headset level or the lower of two earbud levels. A bolt indicates charging." :
                     "Turn on the menu bar icon in General first.")
             }
             Section {
                 Toggle("Low battery alerts", isOn: $lowBattery)
-                Picker("Earbuds", selection: $buds) { percentages }.disabled(!lowBattery)
+                Picker("Headphones and earbuds", selection: $buds) { percentages }.disabled(!lowBattery)
                 Picker("Charging case", selection: $chargingCase) {
                     Text("Off").tag(0)
                     percentages
@@ -179,7 +179,7 @@ private struct SwitchingSettings: View {
         Form {
             Section {
                 Toggle("Reconnect after wake or case opening", isOn: $restoreAudio)
-                Toggle("Remember preferred earbuds across restarts", isOn: Binding(
+                Toggle("Remember preferred headphones across restarts", isOn: Binding(
                     get: { connection.preferred.key != nil },
                     set: { connection.choosePreferred($0 ? history.key : nil) }))
                     .disabled(!restoreAudio || (history.key == nil && connection.preferred.key == nil))

@@ -6,7 +6,7 @@ BudRelay stores preferences and history locally. The optional widget shares batt
 
 - BudRelay keeps up to 80 connection events from the last 24 hours on your Mac. Each entry contains a timestamp, a predefined event and, for a recovered interface stall, its duration. The log excludes names, Bluetooth addresses and playback details.
 - The optional 30-day comparison saves daily shared listening duration and percentage drops for each side. It works independently of the 24-hour setting for individual readings.
-- Device information remains local to your Mac. A profile stores your nickname, recognized Sony model, last observed connection time and firmware under a hash of the output identifier. Battery history across launches is optional.
+- Device information remains local to your Mac. A profile stores your nickname, whether the headset uses standard Bluetooth monitoring, any recognized Sony model and firmware, and the last connection time under a hash of the output identifier. Signal strength stays in memory. Battery history across launches is optional.
 - No analytics or tracking are implemented
 - No internet connection is required for core functionality
 

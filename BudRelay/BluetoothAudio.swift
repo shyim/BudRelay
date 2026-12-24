@@ -43,6 +43,7 @@ struct BluetoothOutput: Equatable {
     var isLDAC: Bool { uid == Self.ldacUID }
     var displayName: String { isLDAC ? "LDAC Audio" : name }
     var canMonitor: Bool { !isLDAC && profile.canMonitor }
+    var isGenericHeadset: Bool { !isLDAC && profile.genericHeadset }
     var hasSonyService: Bool { !isLDAC && profile.sony }
 
     // Route checks are deliberately independent of the asynchronous SDP result.
@@ -227,11 +228,14 @@ final class DeviceManager: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, self.probeGeneration == generation,
                       target.sameRoute(as: self.output), target.isCurrent else { return }
-                if let profile, profile.canMonitor, self.output?.profile != profile {
-                    self.output?.profile = profile
-                    self.refresh()
+                if let profile, let known = self.output?.profile {
+                    let updated = known.adding(profile)
+                    if updated != known {
+                        self.output?.profile = updated
+                        self.refresh()
+                    }
                 }
-                if attempt < 2 && profile?.canMonitor != true {
+                if attempt < 2 && self.output?.hasSonyService != true {
                     DispatchQueue.main.asyncAfter(deadline: .now() + Double(attempt + 1)) { [weak self] in
                         self?.probe(target, generation: generation, attempt: attempt + 1)
                     }

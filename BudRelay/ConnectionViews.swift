@@ -13,7 +13,7 @@ struct ReconnectButton: View {
                 Button("Cancel", role: .cancel, action: connection.cancelReconnect)
                     .help("Cancel reconnecting")
             }
-        } else if !selected && compact {
+        } else if !selected && compact && !connection.genericDestination {
             Menu {
                 Button("Use This Mac", systemImage: "laptopcomputer") { connection.useThisMac() }
                 Button(title, systemImage: "earbuds") { connection.reconnect() }
@@ -29,7 +29,7 @@ struct ReconnectButton: View {
             Button {
                 connection.reconnect(controlsOnly: selected)
             } label: {
-                Label(title, systemImage: selected ? "arrow.clockwise" : "earbuds")
+                Label(title, systemImage: selected ? "arrow.clockwise" : "headphones")
             }
             .disabled(!connection.canReconnect)
             .help(selected ? "Refresh the device connection" : "Connect and select this device for Mac audio")
@@ -61,7 +61,11 @@ struct RememberedEarbuds: View {
 
     private var summary: some View {
         HStack(spacing: compact ? 8 : 14) {
-            EarbudPair(size: compact ? 19 : 29).accessibilityHidden(true)
+            if connection.genericDestination || history.profile.singleBattery {
+                Image(systemName: "headphones").font(compact ? .title2 : .largeTitle).accessibilityHidden(true)
+            } else {
+                EarbudPair(size: compact ? 19 : 29).accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(history.profile.name.isEmpty || connection.destination.map({ DeviceHistory.identifier($0.target.uid) }) != history.key
                      ? (connection.destination?.target.displayName ?? "Headphones") : history.profile.name)
@@ -83,7 +87,7 @@ struct RememberedEarbuds: View {
         if connection.restoring { return connection.progress.rawValue }
         if let step = connection.macStep { return step.rawValue }
         if let error = connection.failure { return error }
-        return connection.available ? "Available for Mac audio" : "Last used earbuds"
+        return connection.available ? "Available for Mac audio" : "Last used headphones"
     }
 }
 

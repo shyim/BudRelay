@@ -148,7 +148,8 @@ struct SoundMenu: View {
         .buttonStyle(SoundRowStyle())
         .accessibilityLabel("Show Audio Controls for \(history.title(for: output))")
         .accessibilityValue(sony.output == output
-            ? (sony.settings.headphoneBattery?.battery.description ?? status.description(at: .now)) : "Active output")
+            ? (output.isGenericHeadset && status.live.headphones == nil && status.previous.isEmpty
+                ? "Active output" : status.description(at: .now)) : "Active output")
         .help("Show Audio Controls")
     }
 

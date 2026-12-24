@@ -72,7 +72,7 @@ struct DeviceCommands: View {
         Button("Volume Up") { adjust(0.05) }.disabled((audio.volume ?? 1) >= 1)
         Button("Volume Down") { adjust(-0.05) }.disabled((audio.volume ?? 0) <= 0)
         if let mic = audio.microphone {
-            Button(mic.muted ? "Unmute Earbud Microphone on Mac" : "Mute Earbud Microphone on Mac") {
+            Button(mic.muted ? "Unmute Headset Microphone on Mac" : "Mute Headset Microphone on Mac") {
                 audio.toggleMute(mic)
             }.disabled(audio.checkingMute)
         }

@@ -111,11 +111,15 @@ struct BatteryStrip: View {
     var body: some View {
         let status = BatteryStatus(live: batteries, previous: previous)
         VStack(alignment: .leading, spacing: 3) {
-            ViewThatFits(in: .horizontal) {
-                readings(spacing: 8).font(.callout)
-                readings(spacing: 6).font(.caption)
+            if let battery = batteries.headphones {
+                HeadphoneBatteryLabel(battery: battery)
+            } else if batteries != Batteries() || previous[.headphones] == nil {
+                ViewThatFits(in: .horizontal) {
+                    readings(spacing: 8).font(.callout)
+                    readings(spacing: 6).font(.caption)
+                }
+                .lineLimit(1)
             }
-            .lineLimit(1)
             BatteryDetails(status: status)
         }
         .environment(\.layoutDirection, .leftToRight)

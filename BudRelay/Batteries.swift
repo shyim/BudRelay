@@ -27,9 +27,12 @@ struct Batteries: Codable, Equatable {
     var left = Battery()
     var right = Battery()
     var chargingCase = Battery()
+    // Optional for backward compatibility with existing per-earbud history.
+    var headphones: Battery?
 
     var description: String {
-        "Left \(left.description), right \(right.description), case \(chargingCase.description)"
+        if let headphones { return "Headphones \(headphones.description)" }
+        return "Left \(left.description), right \(right.description), case \(chargingCase.description)"
     }
 
     static func fastPair(_ bytes: [UInt8]) -> Self? {
@@ -72,7 +75,8 @@ struct BatteryStatus {
     var previous: BatteryReports = [:]
 
     var charging: String? {
-        switch (live.left.charging, live.right.charging, live.chargingCase.charging) {
+        if let headphones = live.headphones { return headphones.charging ? "Headphones charging" : nil }
+        return switch (live.left.charging, live.right.charging, live.chargingCase.charging) {
         case (true, true, true): "Both earbuds and case charging"
         case (true, true, false): "Both earbuds charging"
         case (true, false, true): "Left earbud and case charging"
@@ -85,7 +89,8 @@ struct BatteryStatus {
     }
 
     func lastReadings(at now: Date) -> [String] {
-        BatteryPart.allCases.compactMap { part in
+        let single = live.headphones != nil || (live == Batteries() && previous[.headphones] != nil)
+        return (single ? [.headphones] : BatteryPart.earbuds).compactMap { part in
             let current = part.reading(in: live)
             guard current.level == nil, let report = previous[part], report.isRecent(at: now) else { return nil }
             let today = Calendar.current.isDate(now, inSameDayAs: report.date)
@@ -103,7 +108,8 @@ struct BatteryStatus {
     }
 
     func description(at now: Date) -> String {
-        ([live.description] + lastReadings(at: now)).joined(separator: ". ")
+        let summary = live == Batteries() && previous[.headphones] != nil ? "Headphone battery unavailable" : live.description
+        return ([summary] + lastReadings(at: now)).joined(separator: ". ")
     }
 }
 
@@ -162,8 +168,8 @@ struct BatteryPreferences: Equatable {
 }
 
 extension Batteries {
-    var menuLevel: Int? { [left.level, right.level].compactMap { $0 }.min() }
-    var isCharging: Bool { left.charging || right.charging || chargingCase.charging }
+    var menuLevel: Int? { headphones?.level ?? [left.level, right.level].compactMap { $0 }.min() }
+    var isCharging: Bool { headphones?.charging == true || left.charging || right.charging || chargingCase.charging }
 }
 
 struct LowBatteryAlerts {
