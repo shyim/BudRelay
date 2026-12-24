@@ -26,9 +26,11 @@ By default the installer is unsigned and intended for local testing. Set `BUDREL
 
 By default both builds use ad-hoc signatures. macOS can ask for Bluetooth permission again after replacement. If Audio Controls shows **Waiting for Bluetooth permission**, choose **Allow** in the macOS prompt. You can also check **System Settings → Privacy & Security → Bluetooth**. To keep a consistent code identity across releases, set `BUDRELAY_SIGN_IDENTITY` to an installed Apple code-signing identity. The app, widget and LDAC helper use the same identity. Keep the bundle identifier and signing team consistent. Privacy permissions remain under macOS control.
 
-Only builds configured with both `BUDRELAY_UPDATE_FEED` (an HTTPS Sparkle appcast URL) and `BUDRELAY_UPDATE_KEY` (the Base64 Ed25519 **public** key) include an updater. The script verifies Sparkle 2.11.1 against the archive checksum in [Sparkle’s package manifest](https://github.com/sparkle-project/Sparkle/blob/2.11.1/Package.swift) and embeds its [sandbox services](https://sparkle-project.org/documentation/sandboxing/). Use different feeds for the regular and LDAC builds. Set `BUDRELAY_VERSION` and a strictly increasing `BUDRELAY_BUILD_NUMBER` for each release. Sign, notarize and publish each app and its signed update archive using the [Sparkle distribution guide](https://sparkle-project.org/documentation/). The build does not publish anything or sign the optional driver installer.
+Plain local builds omit the updater. Release builds set both `BUDRELAY_UPDATE_FEED` (HTTPS appcast URL) and `BUDRELAY_UPDATE_KEY` (public Ed25519 key). The script checks the [Sparkle 2.11.1 archive checksum](https://github.com/sparkle-project/Sparkle/blob/2.11.1/Package.swift) and embeds [sandboxed services](https://sparkle-project.org/documentation/sandboxing/). The app requires a signed feed with its bundle identifier and verifies updates before extraction. Each edition uses its own key. The feed verification requirement never expires. Keep the signing keys backed up. Losing a key requires a manual reinstall of that edition.
 
-In builds with a feed, choose **BudRelay → Check for Updates…** for a manual check. Automatic checks and installation on quit are opt-in under **Settings → General**. Turn off LDAC before updating.
+Ad-hoc builds have no Apple Team ID. When embedding Sparkle in an ad-hoc build, the app replaces Team ID library validation with an [Apple library constraint](https://developer.apple.com/documentation/security/applying-launch-environment-and-library-constraints) pinned to the bundled Sparkle code hash. Hardened Runtime and App Sandbox stay enabled. Developer ID builds keep the default Team ID check.
+
+Choose **BudRelay → Check for Updates…** for a manual check. Automatic checks and installation on quit are opt-in under **Settings → General**. Turn off LDAC before updating.
 
 ## Protocol references
 
@@ -47,15 +49,33 @@ The active Core Audio output must match the full address of a paired, connected 
 
 ## Continuous integration
 
-[CI](../.github/workflows/ci.yml) runs on pull requests, pushes to `main` and manual dispatches. The test job uses the offline suite. Two Apple silicon macOS jobs build and package the standard and LDAC variants independently. Neither installer runs during CI. The LDAC job uses Rust and Cargo and fetches the pinned btpipe and libldac sources.
+[CI](../.github/workflows/ci.yml) runs on pull requests, pushes to `main` and manual dispatches. The test job uses the offline suite. Two Apple silicon macOS jobs build and package the standard and LDAC variants independently. A fourth job runs a disposable-key signing test for the standard edition. Run it locally on Apple silicon with `bash scripts/updates/test.sh`. No installer runs during CI. The LDAC job uses Rust and Cargo and fetches the pinned btpipe and libldac sources.
 
-To check changes to the workflows locally, run `actionlint .github/workflows/*.yml` and `shellcheck -S warning build.sh scripts/*.sh`. The macOS build and package commands are in [Contributing](../CONTRIBUTING.md).
+To check changes to the workflows locally, run `actionlint .github/workflows/*.yml` and `shellcheck -S warning -x build.sh scripts/*.sh scripts/updates/*.sh`. The macOS build and package commands are in [Contributing](../CONTRIBUTING.md).
 
 ## Draft a release
 
-1. Check that the intended commit passed CI. Test the standard app with hardware and review [CHANGELOG.md](../CHANGELOG.md). Record the version and release date when preparing a release.
-2. Push a tag in the form `v1.2.3` to the project's GitHub repository. The [release workflow](../.github/workflows/release.yml) rejects other version formats, uses the tag without `v` for the app version and uses the workflow run number for the build number.
-3. Review the draft. It includes an unsigned standard Apple silicon installer and `SHA256SUMS`. The workflow checks the checksum before creating the draft. It does not publish, attach the LDAC variant, sign with Developer ID, notarize or update a Sparkle feed.
-4. Before public distribution, replace the draft installer with a signed, notarized build from the same commit. Check its app and widget versions, regenerate the checksum for the final installer and replace the draft checksum too. Verify both files together with `shasum -a 256 -c SHA256SUMS`. Update the release notes to match the assets and publish manually when ready.
+1. Review the changelog and check CI on the intended commit. Use a new, increasing tag such as `v1.2.3`. The numeric build is `major × 10000 + minor × 100 + patch`, so 1.2.3 becomes 10203. Major accepts up to four digits, minor and patch up to two each.
+2. Push the tag to GitHub. The [release workflow](../.github/workflows/release.yml) builds standard and LDAC installers on Apple silicon, launches each app with `--verify-sparkle` before Bluetooth setup, and verifies the package and ZIP payloads. A separate job per edition runs Sparkle’s `generate_appcast` and `sign_update --verify`. It checks the enclosure signature against the public key, release URL, version and file size. Only the final draft job has release write access.
+3. Review both installers, both update ZIPs, both appcasts and `SHA256SUMS`. Download the seven assets into an empty directory and run `shasum -a 256 -c SHA256SUMS`. Test the installers on a Mac. Check the [LDAC distribution notes](ldac.md#limitations-and-distribution) and the signing status before publishing.
+4. Publish manually as the latest stable release to activate the two [latest release asset links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases). Always include both `appcast-standard.xml` and `appcast-ldac.xml`. Each feed points at a ZIP under that exact version tag. Drafts and prereleases do not advance the stable feeds. Until the first publication the feed URLs are unavailable.
 
-The build jobs have read-only repository access. Only the isolated draft job can write releases. It downloads the standard installer artifact without checking out or running project code.
+The workflow signs Sparkle updates. Its apps are ad-hoc signed and the installers have no Developer ID signature or notarization. macOS may block them on first install. For notarized distribution, sign and notarize the final app before archiving, sign and notarize the installer, then regenerate and verify the corresponding feed and checksums. Replacing a ZIP invalidates its signed enclosure.
+
+### Release keys and local recovery
+
+The checked-in files under `scripts/updates/*.pub` contain only public keys. Each signing job receives one Actions secret in the signing step. Keep repository write access and tag creation limited to trusted maintainers. CI on branches and pull requests uses disposable keys.
+
+| Edition | Sparkle Keychain account | Actions secret |
+| --- | --- | --- |
+| Standard | `de.shyim.BudRelay.standard` | `BUDRELAY_STANDARD_ED_KEY` |
+| LDAC | `de.shyim.BudRelay.ldac` | `BUDRELAY_LDAC_ED_KEY` |
+
+For a new repository, use [Sparkle’s key tools](https://sparkle-project.org/documentation/#eddsa-ed25519-signatures) with a distinct account per edition. Save each public key in the matching `.pub` file and transfer only that account’s private key to the corresponding Actions secret through standard input. Keep private keys out of Git, workflow artifacts and logs. Never regenerate keys during a release build.
+
+To prepare a local release using the existing Keychain account, run the following with the intended tag. Replace `standard` with `ldac` for the experimental edition. These commands write to `build/updates/` without publishing or installing anything.
+
+```sh
+bash scripts/updates/package.sh standard v1.2.3
+BUDRELAY_USE_KEYCHAIN=1 bash scripts/updates/sign.sh standard v1.2.3
+```

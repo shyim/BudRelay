@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 1.0.0 (draft)
+
 ### Added
+
+- The standard and LDAC releases use separate signed Sparkle feeds. Check manually or opt in to automatic checks and installation on quit.
 
 - Standard Bluetooth headphones can reconnect and show signal strength and one macOS battery reading. The menu, low battery alerts, widget and 24-hour chart support a single battery.
 - BudRelay identifies the selected device by its Bluetooth services and checks Sony MDR features before showing controls.

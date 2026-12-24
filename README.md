@@ -40,6 +40,12 @@ open build/Release/BudRelay.app
 
 Already paired but missing from the scan? Select the earbuds as the Mac’s sound output or try [reconnecting](docs/setup.md#reconnect-your-earbuds).
 
+## Updates
+
+[GitHub release builds](https://github.com/shyim/BudRelay/releases) use Sparkle. If your current copy has no **Check for Updates…** menu item, install your chosen release edition once. The standard and experimental LDAC editions follow separate signed feeds. Updates replace the app and leave the optional audio driver alone.
+
+Choose **BudRelay → Check for Updates…** or opt in to automatic checks in **Settings → General**. Turn off LDAC before installing an update. The source build above keeps the updater off. See [release setup](docs/development.md#draft-a-release) for signing and installation details.
+
 ## Everyday controls
 
 The WF-1000XM6 supports the full set below. Other devices show the controls BudRelay can verify.

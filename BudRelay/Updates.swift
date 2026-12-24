@@ -15,6 +15,16 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
 
     private override init() {
         super.init()
+        // Exercise the real sandboxed executable and linked framework in CI.
+        // Stop before automatic checks, Bluetooth setup or any UI.
+        if CommandLine.arguments.dropFirst() == ["--verify-sparkle"] {
+            guard let url = controller.updater.feedURL, url.scheme == "https",
+                  url.absoluteString == Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String else {
+                exit(1)
+            }
+            print(url.absoluteString)
+            exit(0)
+        }
         controller.startUpdater()
         let updater = controller.updater
         updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck)

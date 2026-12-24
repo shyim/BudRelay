@@ -8,16 +8,17 @@ if [[ ! "$feed" =~ ^https://[^/?#@[:space:]]+/[^[:space:]]+$ || ! "$key" =~ ^[A-
     echo 'Updates require an HTTPS BUDRELAY_UPDATE_FEED and a Base64 Ed25519 BUDRELAY_UPDATE_KEY.' >&2
     exit 1
 fi
-# Sparkle 2.11.1, archive and checksum from upstream Package.swift.
-url=https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-curl --fail --silent --show-error --location --proto '=https' --retry 2 --max-time 120 "$url" -o "$stage/sparkle.zip"
-(cd "$stage" && echo 'a2117a9371eae8058cee212525e16c0613b553ab068e66e70642e3b0a3ef9628  sparkle.zip' | shasum -a 256 -c -)
-ditto -x -k "$stage/sparkle.zip" "$stage/sparkle"
+bash scripts/updates/fetch-sparkle.sh "$stage"
 
 plist="$stage/BudRelay/Info.plist"
 plutil -insert SUFeedURL -string "$feed" "$plist"
 plutil -insert SUPublicEDKey -string "$key" "$plist"
+plutil -insert SUVerifyUpdateBeforeExtraction -bool YES "$plist"
+plutil -insert SURequireSignedFeed -bool YES "$plist"
+plutil -insert SURequireFeedBundleIdentifier -bool YES "$plist"
+plutil -insert SUSignedFeedFailureExpirationInterval -integer 0 "$plist"
 plutil -insert SUEnableAutomaticChecks -bool NO "$plist"
+plutil -insert SUAutomaticallyUpdate -bool NO "$plist"
 plutil -insert SUEnableDownloaderService -bool YES "$plist"
 plutil -insert SUEnableInstallerLauncherService -bool YES "$plist"
 plutil -insert 'com\.apple\.security\.temporary-exception\.mach-lookup\.global-name' -json \

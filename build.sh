@@ -50,10 +50,17 @@ if [[ ${1:-} == ldac ]]; then
     bash scripts/embed-ldac.sh "$stage" "$app"
 fi
 bash scripts/embed-widget.sh "$app"
+entitlements="$stage/BudRelay/BudRelay.entitlements"
+sign=(codesign --force --options runtime --sign "$identity" --entitlements "$entitlements")
 if [[ -n $frameworks ]]; then
     bash scripts/embed-updates.sh "$stage" "$app"
+    if [[ $identity == - ]]; then
+        constraint="$stage/library.plist"
+        bash scripts/updates/constrain-library.sh "$app/Contents/Frameworks/Sparkle.framework" "$constraint" "$entitlements"
+        sign+=(--library-constraint "$constraint" --enforce-constraint-validity)
+    fi
 fi
-codesign --force --options runtime --sign "$identity" --entitlements "$stage/BudRelay/BudRelay.entitlements" "$app"
+"${sign[@]}" "$app"
 codesign --verify --strict --deep "$app"
 mkdir -p "$destination"
 # ditto merges bundles and can leave behind a previously embedded framework.

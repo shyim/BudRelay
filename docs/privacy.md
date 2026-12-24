@@ -20,4 +20,4 @@ Under **Device Info → Battery**, use **Clear History** for the current pair. D
 
 ## Network access
 
-The default app has no updater. A build configured for Sparkle can contact its update feed when you request an update or enable automatic checks. Building optional components can download their source or archives. The experimental LDAC build adds a [shared virtual audio output](ldac.md#limitations-and-distribution).
+Local builds omit the updater by default. Release builds contact GitHub Releases for the selected edition’s Sparkle feed when you check manually or enable automatic checks. Automatic downloads require a separate opt-in. Building optional components can download their source or archives. The experimental LDAC build adds a [shared virtual audio output](ldac.md#limitations-and-distribution).
