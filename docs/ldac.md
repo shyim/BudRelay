@@ -7,7 +7,9 @@
 
 ## Build and set up
 
-The normal build reports the codec chosen by the earbuds. For a local LDAC experiment on Apple silicon, use Xcode, Git and a current Rust toolchain with Cargo. Run `./build.sh ldac` to build `build/LDAC/BudRelay.app` separately. This downloads and builds a pinned [btpipe revision](https://github.com/situ2001/btpipe/tree/d1aea009af3a49b455b126db575cddb568ec0d86), its AOSP libldac submodule and locked dependencies. Building leaves system audio alone.
+The normal build reports the codec chosen by the earbuds. For a local LDAC experiment on Apple silicon, use Xcode, Git, `jq` and a current Rust toolchain with Cargo. The build uses `jq` to read the helper and driver locations from Cargo.
+
+Run `./build.sh ldac` to build `build/LDAC/BudRelay.app` separately. This downloads and builds a pinned [btpipe revision](https://github.com/situ2001/btpipe/tree/d1aea009af3a49b455b126db575cddb568ec0d86), its AOSP libldac submodule and locked dependencies. Building leaves system audio alone.
 
 1. Quit the regular BudRelay app and open `build/LDAC/BudRelay.app`. In **BudRelay → Settings → Audio**, check **LDAC Playback**. If the driver is missing, choose **Open Installer…**. The locally built, unsigned installer requires administrator approval and adds `/Library/Audio/Plug-Ins/HAL/BTPipeOutput.driver`. Restart the Mac or Core Audio to load it. The virtual output appears only during an active session.
 2. Select the earbuds as your Mac’s sound output, pause media and lower the volume. In **Device → Earbud Settings → General** (⌘6), set **Connection Priority** to **Sound Quality**. You can also set the priority in Sony Sound Connect. The [WF-1000XM6 supports LDAC over Classic Audio](https://helpguide.sony.net/mdr/2985/v1/en/contents/F055_Supported_codecs.html).

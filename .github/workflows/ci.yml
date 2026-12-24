@@ -47,7 +47,8 @@ jobs:
       - name: Build, package and inspect the payload
         run: |
           if [[ "${{ matrix.variant }}" == ldac ]]; then
-            ./build.sh ldac
+            # Exercise packaging without relying on Cargo's default target path.
+            CARGO_TARGET_DIR="$RUNNER_TEMP/btpipe-target" ./build.sh ldac
             bash scripts/package-app.sh ldac
           else
             ./build.sh

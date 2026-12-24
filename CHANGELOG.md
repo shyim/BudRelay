@@ -14,6 +14,10 @@
 - Connection history records recovery attempts, Bluetooth timeouts and stalls. Use **Device Info → History → Copy Log** to inspect events.
 - The optional Apple silicon build supports experimental LDAC playback and recovery to Mac Bluetooth.
 
+### Fixed
+
+- LDAC packaging now finds the audio driver with Cargo 1.100 and with a custom Cargo target directory.
+
 ### First launch
 
 Quit other earbud control apps before opening BudRelay. BudRelay starts with fresh preferences and an empty history. Allow Bluetooth access when prompted, then set up login, widgets and shortcuts as needed.
