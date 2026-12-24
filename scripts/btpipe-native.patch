@@ -1,0 +1,82 @@
+--- a/src/bluetooth/mod.rs
++++ b/src/bluetooth/mod.rs
+@@ -5,7 +5,7 @@
+
+ pub(crate) use errors::transport_failed;
+
+-pub(crate) use classic::{DeviceInventory, run_channel_owner};
++pub(crate) use classic::{DeviceInventory, connect_native, run_channel_owner};
+ use std::{ffi::CString, io, time::Duration};
+
+ pub(crate) const WORKER_GROUP: &str = "BTPIPE_TUI_WORKER_GROUP";
+--- a/src/bluetooth/classic/mod.rs
++++ b/src/bluetooth/classic/mod.rs
+@@ -26,6 +26,40 @@
+     },
+     time::{Duration, Instant},
+ };
++
++// BudRelay calls this for a native reconnect while LDAC is inactive.
++// Ask macOS for the normal audio profile without opening an AVDTP channel.
++pub(crate) fn connect_native(address: &str) -> io::Result<()> {
++    let device = super::paired_device(address)?;
++    if !device.normalized_address().eq_ignore_ascii_case(address) {
++        return Err(io::Error::other("expected a paired Bluetooth address"));
++    }
++    let published = || crate::audio::bluetooth_music_output(address).map(|id| id.is_some());
++    for attempt in 0..2 {
++        if attempt != 0 {
++            crate::run_loop::wait_until(Instant::now() + Duration::from_millis(400));
++        }
++        if published()? {
++            return Ok(());
++        }
++        let deadline = Instant::now() + REQUEST_TIMEOUT;
++        let check = || {
++            if Instant::now() >= deadline {
++                return Err(io::ErrorKind::TimedOut.into());
++            }
++            Ok(())
++        };
++        // A disconnect callback from the old link can race the first request.
++        let mut peer = spi::Peer::lookup(address, check)?;
++        if matches!(
++            peer.connect_and_wait_for_publication(check, published),
++            Ok(setup::Event::Published)
++        ) {
++            return Ok(());
++        }
++    }
++    Err(io::Error::other("native Bluetooth output did not appear"))
++}
+
+ pub(super) enum Role {
+     Signaling { takeover: bool },
+--- a/src/cli/mod.rs
++++ b/src/cli/mod.rs
+@@ -42,6 +42,9 @@
+         #[arg(long)]
+         takeover: bool,
+     },
++    // BudRelay reconnects the selected pair for native audio.
++    #[command(hide = true)]
++    ConnectNative { address: String },
+     /// List paired Bluetooth Classic devices
+     List,
+     /// Open the interactive playback console (default)
+@@ -119,6 +122,7 @@
+             Some(Command::Stream { .. }) => Some("stream"),
+             Some(Command::Test { .. }) => Some("test"),
+             Some(Command::Probe { .. }) => Some("probe"),
++            Some(Command::ConnectNative { .. }) => None,
+             Some(Command::AwdlDaemon | Command::ClassicChannel { .. } | Command::List) => None,
+         }
+     }
+@@ -157,6 +161,7 @@
+ fn execute(command: Command, tui_worker: bool, report: &mut dyn FnMut(Event)) -> io::Result<()> {
+     let controls = protocol::controls(tui_worker)?;
+     match command {
++        Command::ConnectNative { address } => bluetooth::connect_native(&address)?,
+         Command::AwdlDaemon => awdl::run_daemon()?,
+         Command::ClassicChannel {
+             address,

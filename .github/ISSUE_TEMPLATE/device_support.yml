@@ -1,0 +1,44 @@
+name: Device compatibility
+description: Request support for a model or share a hardware test result.
+title: "[Device] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the model printed on the product. Omit serial numbers, Bluetooth addresses,
+        nicknames and raw Bluetooth captures.
+  - type: input
+    id: model
+    attributes:
+      label: Manufacturer and exact model
+      placeholder: Sony WF-1000XM6
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version, if known
+  - type: input
+    id: environment
+    attributes:
+      label: macOS, Mac chip and BudRelay version or commit
+      description: For a feature request, say if you have not tried BudRelay yet.
+    validations:
+      required: true
+  - type: dropdown
+    id: audio
+    attributes:
+      label: Can macOS play audio on this device?
+      options:
+        - "Yes"
+        - "No"
+        - Untested
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Features tested or requested
+      description: Separate discovery, battery levels, volume, sound controls and source switching. Mention whether another source was connected.
+    validations:
+      required: true

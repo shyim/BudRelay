@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a problem with a supported device, the app, or a build.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, follow SECURITY.md and keep the details private.
+        Remove personal device names, Bluetooth addresses and media titles from attachments.
+  - type: input
+    id: version
+    attributes:
+      label: BudRelay version or commit
+      description: Check About BudRelay or run git rev-parse --short HEAD.
+    validations:
+      required: true
+  - type: dropdown
+    id: variant
+    attributes:
+      label: Build and audio route
+      options:
+        - Standard build
+        - LDAC build using Mac Bluetooth
+        - LDAC build streaming LDAC
+        - Build or installation issue
+        - Unsure
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: macOS version and Mac chip
+      placeholder: macOS 15.4, Apple M2
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Earbud model and firmware
+      description: Device Info → Overview shows firmware when available.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the selected output, multipoint status and what the other device was doing, when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Relevant events
+      description: Paste only the relevant lines from Device Info → History → Copy Log after reviewing them.
+      render: text

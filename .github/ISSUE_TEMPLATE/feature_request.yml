@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a change to BudRelay.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe your current workflow and where it gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should BudRelay behave?
+      description: Include what should happen to playback or connected devices if relevant.
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Device model, if relevant
+      description: Omit personal device names and identifiers.

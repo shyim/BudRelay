@@ -1,0 +1,69 @@
+name: Draft release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Verify and package standard build
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - name: Read version from tag
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Use a tag like v1.2.3" >&2
+            exit 1
+          fi
+          echo "BUDRELAY_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "BUDRELAY_BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./build.sh test
+      - name: Package Apple silicon installer
+        run: |
+          ./build.sh
+          bash scripts/package-app.sh
+          cd build/Release
+          shasum -a 256 "BudRelay-$BUDRELAY_VERSION-$BUDRELAY_BUILD_NUMBER.pkg" > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: standard-installer
+          path: |
+            build/Release/BudRelay-*.pkg
+            build/Release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Create a draft for review
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: standard-installer
+          path: dist
+      - name: Verify checksum and create draft
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" BudRelay-*.pkg SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "BudRelay $GITHUB_REF_NAME" \
+            --notes "Standard build for Apple silicon Macs running macOS 15.4 or later. This test installer is unsigned and unnotarized. Replace it and its checksum before public distribution." \
+            --generate-notes
